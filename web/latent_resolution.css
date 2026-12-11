@@ -1,0 +1,91 @@
+.iridio-lr {
+    --iridio-lr-accent: #90f208;
+    --iridio-lr-border: var(--border-color, #545454);
+    --iridio-lr-surface: var(--comfy-input-bg, #212124);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    box-sizing: border-box;
+    padding: 8px 10px 10px;
+    color: var(--input-text, #eaeaea);
+    font: 13px/1.25 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+.iridio-lr [hidden] { display: none; }
+
+.iridio-lr button,
+.iridio-lr select,
+.iridio-lr input {
+    min-width: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--iridio-lr-border);
+    border-radius: 6px;
+    background: var(--iridio-lr-surface);
+    color: inherit;
+    padding: 5px 7px;
+    font: inherit;
+}
+
+.iridio-lr button:focus-visible,
+.iridio-lr input:focus-visible,
+.iridio-lr select:focus-visible {
+    outline: 2px solid var(--iridio-lr-accent);
+    outline-offset: 1px;
+}
+
+.iridio-lr button { cursor: pointer; }
+.iridio-lr button[aria-pressed="true"] { border-color: var(--iridio-lr-accent); }
+.iridio-lr-segment button[aria-pressed="true"] {
+    background: var(--iridio-lr-accent);
+    color: #172005;
+}
+
+.iridio-lr-segment,
+.iridio-lr-ratios,
+.iridio-lr-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+}
+
+.iridio-lr-ratios { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.iridio-lr-ratios button {
+    display: grid;
+    justify-items: center;
+    grid-template-rows: 25px auto;
+    align-items: center;
+    gap: 3px;
+}
+
+.iridio-lr-shape {
+    display: block;
+    box-sizing: border-box;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+}
+
+.iridio-lr-ratios [aria-pressed="true"] .iridio-lr-shape {
+    border-color: var(--iridio-lr-accent);
+    background: var(--iridio-lr-accent);
+}
+
+.iridio-lr strong { font-weight: 650; }
+.iridio-lr-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 7px;
+}
+
+.iridio-lr-row > select,
+.iridio-lr-row > .iridio-lr-fields { flex: 1; }
+.iridio-lr-fields label { display: grid; gap: 3px; }
+.iridio-lr-fields input { width: 100%; }
+.iridio-lr-metric { opacity: .9; white-space: nowrap; }
+.iridio-lr-refine-metric { text-align: right; }
+.iridio-lr-export {
+    padding-top: 6px;
+    border-top: 1px solid var(--iridio-lr-border);
+}
+.iridio-lr-validation { color: var(--error-text, #efa585); }

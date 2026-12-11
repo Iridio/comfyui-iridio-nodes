@@ -59,10 +59,32 @@ class TestPromptOutput(io.ComfyNode):
         return io.NodeOutput(image, ui={"prompt": [prompt], "index": [index], "total": [total]})
 
 
+
+class TestLatentProbe(io.ComfyNode):
+    RELATIVE_PYTHON_MODULE = "tests.iridio"
+
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="IridioTestLatentProbe", display_name="Test Latent Probe",
+            category="Iridio Tests", is_output_node=True,
+            inputs=[io.Latent.Input("latent")],
+            outputs=[io.Latent.Output("latent")],
+        )
+
+    @classmethod
+    def execute(cls, latent):
+        samples = latent["samples"]
+        # The first probe simulates a sampled latent with one nonzero frame.
+        sampled = {**latent, "samples": samples.unsqueeze(2) + 1} if samples.ndim == 4 else latent
+        return io.NodeOutput(sampled, ui={"shape": list(samples.shape), "mean": [samples.mean().item()]})
+
+
 async def main():
     server = PromptServer(asyncio.get_running_loop(), NoAssets(args))
     assert await nodes.load_custom_node(str(Path(__file__).resolve().parents[1]))
     nodes.NODE_CLASS_MAPPINGS["IridioTestPromptOutput"] = TestPromptOutput
+    nodes.NODE_CLASS_MAPPINGS["IridioTestLatentProbe"] = TestLatentProbe
     gate = threading.Event()
     steps = [None]
     image_folder = Path(folder_paths.get_input_directory()) / 'iridio-images'
@@ -92,12 +114,14 @@ async def main():
             if task is None:
                 continue
             item, item_id = task
-            executor.execute(item[2], item[1], item[3], item[4])
+            run = executor.execute(item[2], item[1], item[3], item[4])
+            if run is None:  # Older ComfyUI versions store the result on the executor.
+                run = executor
             status = execution.PromptQueue.ExecutionStatus(
-                status_str="success" if executor.success else "error",
-                completed=executor.success, messages=executor.status_messages,
+                status_str="success" if run.success else "error",
+                completed=run.success, messages=run.status_messages,
             )
-            server.prompt_queue.task_done(item_id, executor.history_result, status,
+            server.prompt_queue.task_done(item_id, run.history_result, status,
                                           process_item=lambda item: item[:5])
             server.send_sync("executing", {"node": None, "prompt_id": item[1]}, server.client_id)
             if steps[0] is not None:

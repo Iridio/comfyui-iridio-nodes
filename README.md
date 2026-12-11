@@ -2,11 +2,11 @@
 
 Custom nodes for ComfyUI. No additional Python or JavaScript dependencies.
 Requires ComfyUI 0.45.2 or newer with the V3 custom-node API and its browser
-frontend. Verified with frontend 1.58.5.
+frontend. Latent Resolution was tested with ComfyUI 0.47.5 and frontend 1.59.15.
 
 ## Registry publishing
 
-Registry metadata targets **iridio-nodes 0.3.2**, publisher **@iridio**.
+Registry metadata targets **iridio-nodes 0.4.0**, publisher **@iridio**.
 Published versions are immutable; increase `version` in `pyproject.toml` for each release.
 
 To publish a release:
@@ -14,10 +14,10 @@ To publish a release:
 1. Create a Registry publishing API key for publisher `iridio`.
 2. In this GitHub repository's **Settings → Secrets and variables → Actions**,
    add a repository secret named `REGISTRY_ACCESS_TOKEN` with that key.
-3. Commit the release files, tag the commit as `v0.3.2`, and push that tag.
+3. Commit the release files, tag the commit as `v0.4.0`, and push that tag.
    **Publish to Comfy Registry** starts automatically on pushes of `v*` tags.
    Branch pushes do not publish. Manual **Run workflow** remains available.
-4. Confirm the action succeeded and the Registry shows version `0.3.2` before
+4. Confirm the action succeeded and the Registry shows version `0.4.0` before
    announcing availability through ComfyUI Manager.
 
 Never commit the key. `.comfyignore` excludes tests,
@@ -26,6 +26,14 @@ The minimum ComfyUI version is the tested baseline, not a claim that earlier
 versions are incompatible. No frontend upgrade dependency is added.
 
 See the [Registry publishing guide](https://docs.comfy.org/registry/publishing).
+
+## 0.4.0
+
+Adds **Latent Resolution (Iridio)** with Krea 2 Raw and Turbo profiles, six aspect
+ratios, editable pixel dimensions and live megapixel readouts. Two-pass mode
+supplies exact dimensions to **Upscale Latent** and shows the effective scale.
+The default Raw preset is 912 × 1216 (3:4). The Instagram Feed target is
+1080 × 1440 after decoding.
 
 ## 0.3.2
 
@@ -248,3 +256,34 @@ Folder Image Iterator development checks: 35 Python tests and 24 JavaScript test
 cycle checks. Native PNG reimport and light/dark themes verified with ComfyUI
 0.45.5 / frontend 1.58.5. RunPod, production proxies and GPU/model inference
 remain unverified. See the [development report](docs/superpowers/plans/2026-11-17-folder-image-iterator-report.md).
+
+## Latent Resolution (Iridio)
+
+Add **Iridio Nodes → Latent Resolution (Iridio)** and select **Krea 2 Raw**
+or **Krea 2 Turbo**. The profile controls the resolution presets and their
+16-pixel grid. Choose an aspect and one of four sizes, or select **Custom** and
+type the width and height. The node reports megapixels per image and outputs a
+batch-one empty latent with its pixel dimensions.
+
+New nodes start at **Krea 2 Raw → 1 pass → 3:4 → 912 × 1216**. For two passes,
+connect the graph as follows:
+
+1. Connect **LATENT** to the first sampler.
+2. Connect its sampled latent to ComfyUI's **Upscale Latent** and wire **Refine
+   Width** and **Refine Height** to its width and height. Choose interpolation
+   there. Use **crop: disabled** to keep the framing when both stages have the
+   same aspect.
+3. Connect the resized latent to the second sampler, then to **VAE Decode**.
+
+**Refining** offers three larger presets for each generation preset, with an
+independent **Custom** mode. The menu shows the scale relative to Generation
+and the refining megapixels. Custom fields are validated against the profile's
+pixel grid. The node displays separate width and height scale factors if the
+aspects differ. In **1 pass**, the refining output dimensions equal Generation.
+A connected downstream sampler still executes as part of the ComfyUI graph.
+
+For example, generate at **912 × 1216**, refine at **1152 × 1536** (about
+**1.26×**, **1.77 MP**), and resize the decoded image to the **1080 × 1440**
+Instagram Feed target. The optional target line also shows **1080 × 1350** for
+4:5. Export sizing happens after decode. Preset size and megapixel counts describe
+the dimensions, while the sampler and upscale method determine the visual result.
