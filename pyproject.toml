@@ -1,11 +1,11 @@
 [project]
 name = "iridio-nodes"
-version = "0.4.0"
+version = "0.4.1"
 description = "Iridio Nodes for ComfyUI: Krea 2 latent resolution presets, sequential prompts and folder image iteration."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
-dependencies = []
+dependencies = ["pyobjc-framework-Cocoa>=10.3; sys_platform == 'darwin'"]
 classifiers = ["Operating System :: OS Independent"]
 
 [project.urls]

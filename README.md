@@ -1,12 +1,12 @@
 # Iridio Nodes
 
-Custom nodes for ComfyUI. No additional Python or JavaScript dependencies.
+Custom nodes for ComfyUI. Native Browse on macOS uses PyObjC Cocoa (see `requirements.txt`).
 Requires ComfyUI 0.45.2 or newer with the V3 custom-node API and its browser
 frontend. Latent Resolution was tested with ComfyUI 0.47.5 and frontend 1.59.15.
 
 ## Registry publishing
 
-Registry metadata targets **iridio-nodes 0.4.0**, publisher **@iridio**.
+Registry metadata targets **iridio-nodes 0.4.1**, publisher **@iridio**.
 Published versions are immutable; increase `version` in `pyproject.toml` for each release.
 
 To publish a release:
@@ -14,10 +14,10 @@ To publish a release:
 1. Create a Registry publishing API key for publisher `iridio`.
 2. In this GitHub repository's **Settings → Secrets and variables → Actions**,
    add a repository secret named `REGISTRY_ACCESS_TOKEN` with that key.
-3. Commit the release files, tag the commit as `v0.4.0`, and push that tag.
+3. Commit the release files, tag the commit as `v0.4.1`, and push that tag.
    **Publish to Comfy Registry** starts automatically on pushes of `v*` tags.
    Branch pushes do not publish. Manual **Run workflow** remains available.
-4. Confirm the action succeeded and the Registry shows version `0.4.0` before
+4. Confirm the action succeeded and the Registry shows version `0.4.1` before
    announcing availability through ComfyUI Manager.
 
 Never commit the key. `.comfyignore` excludes tests,
@@ -26,6 +26,14 @@ The minimum ComfyUI version is the tested baseline, not a claim that earlier
 versions are incompatible. No frontend upgrade dependency is added.
 
 See the [Registry publishing guide](https://docs.comfy.org/registry/publishing).
+
+## 0.4.1
+
+Folder Image Iterator uses an asynchronous macOS folder panel centered on
+the display containing the pointer. Windows and Linux use Tkinter on a worker
+thread. Browse keeps ComfyUI responsive without launching external commands.
+Remote clients and installations without the native libraries keep the
+built-in folder browser.
 
 ## 0.4.0
 
@@ -133,8 +141,8 @@ per run**, never an image list. Use ComfyUI's queue batch count to run it many
 times: 100 runs with 50 selected files processes `1…50, 1…50`.
 
 - Enter an absolute **Server folder** or use **Browse**. On a local desktop,
-  Browse opens the native system folder dialog (macOS, Windows, or Linux with
-  zenity/kdialog). Picking a new folder remembers it and selects its images;
+  Browse opens the native system folder dialog with PyObjC on macOS or Tkinter
+  on Windows and Linux. Picking a new folder remembers it and selects its images;
   cancelling changes nothing and opens no other window. **Select images** lets
   you change that selection through thumbnails and **Apply selection**.
 - On a remote/headless server, including RunPod, Browse uses a server folder

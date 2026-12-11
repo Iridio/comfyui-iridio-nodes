@@ -67,7 +67,7 @@ def register_folder_image_routes(server):
             data = await request.json()
             if not isinstance(data, dict):
                 raise ValueError('Invalid picker request.')
-            result = await asyncio.to_thread(pick_folder, data.get('path', ''))
+            result = await pick_folder(data.get('path', ''))
             return web.json_response(result, headers=headers)
         except (OSError, ValueError, TypeError):
             return web.json_response({'message': 'Could not save the selected folder. Check permissions and iridio/allowed_folders.json.'}, status=400, headers=headers)

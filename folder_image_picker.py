@@ -1,6 +1,4 @@
-import os
-import shutil
-import subprocess
+import asyncio
 import sys
 import threading
 
@@ -9,71 +7,118 @@ from .folder_image_files import resolve_folder, remember_picked_folder
 _dialog_lock = threading.Lock()
 
 
-def native_folder_dialog(start):
-    """Runs on the server desktop, never in the browser's filesystem."""
-    if sys.platform == 'darwin' and shutil.which('osascript'):
-        script = '''on run argv
-            activate
-            set location to item 1 of argv
-            if location is "" then
-                set chosen to choose folder with prompt "Choose an image folder"
-            else
-                set chosen to choose folder with prompt "Choose an image folder" default location POSIX file location
-            end if
-            return POSIX path of chosen
-        end run'''
-        command = ['osascript', '-e', script, '--', start]
-        cancel_codes = ()
-        options = {}
-    elif sys.platform == 'win32' and shutil.which('powershell'):
-        script = (
-            'Add-Type -AssemblyName System.Windows.Forms;'
-            '$picker=New-Object System.Windows.Forms.FolderBrowserDialog;'
-            '$picker.Description="Choose an image folder";$picker.ShowNewFolderButton=$false;'
-            '$picker.SelectedPath=$env:IRIDIO_START_FOLDER;'
-            'if($picker.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK)'
-            '{[Console]::Out.Write($picker.SelectedPath)}'
-        )
-        command = ['powershell', '-NoProfile', '-STA', '-Command', script]
-        options = {'env': {**os.environ, 'IRIDIO_START_FOLDER': start}, 'creationflags': 0x08000000}
-        cancel_codes = ()
-    elif sys.platform.startswith('linux') and (os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')):
-        if shutil.which('zenity'):
-            command = ['zenity', '--file-selection', '--directory', '--title=Choose an image folder']
-            if start:
-                command.append('--filename=' + start.rstrip('/') + '/')
-        elif shutil.which('kdialog'):
-            command = ['kdialog', '--getexistingdirectory', start or os.path.expanduser('~'), '--title', 'Choose an image folder']
-        else:
-            return {'unavailable': True}
-        options = {}
-        cancel_codes = (1,)
-    else:
+def center_origin(visible, size):
+    x, y, width, height = visible
+    return (x + max(0, (width - size[0]) / 2),
+            y + max(0, (height - size[1]) / 2))
+
+
+async def mac_folder_dialog(start):
+    if threading.current_thread() is not threading.main_thread():
         return {'unavailable': True}
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=300, **options)
-    except (OSError, subprocess.TimeoutExpired):
+        import AppKit as kit
+        import objc
+    except (ImportError, OSError):
         return {'unavailable': True}
-    if result.returncode in cancel_codes or (sys.platform == 'darwin' and '(-128)' in result.stderr):
+
+    app = kit.NSApplication.sharedApplication()
+    screens = kit.NSScreen.screens()
+    if not screens:
+        return {'unavailable': True}
+    pointer = kit.NSEvent.mouseLocation()
+    screen = next((s for s in screens if kit.NSPointInRect(pointer, s.frame())), screens[0])
+    panel = kit.NSOpenPanel.openPanel()
+    panel.setCanChooseDirectories_(True)
+    panel.setCanChooseFiles_(False)
+    panel.setAllowsMultipleSelection_(False)
+    panel.setCanCreateDirectories_(False)
+    panel.setPrompt_('Choose')
+    panel.setMessage_('Choose an image folder')
+    if start:
+        panel.setDirectoryURL_(kit.NSURL.fileURLWithPath_isDirectory_(start, True))
+    answer = asyncio.get_running_loop().create_future()
+
+    def completed(code):
+        if not answer.done():
+            answer.set_result(code)
+
+    try:
+        if app.activationPolicy() == kit.NSApplicationActivationPolicyProhibited:
+            app.setActivationPolicy_(kit.NSApplicationActivationPolicyAccessory)
+        app.activateIgnoringOtherApps_(True)
+        panel.beginWithCompletionHandler_(completed)
+        # ComfyUI owns the main loop. Dispatch bounded batches of AppKit events
+        # and yield to HTTP and websocket clients between batches.
+        positioned = False
+        while not answer.done():
+            with objc.autorelease_pool():
+                # Deliver XPC replies from the system file panel even without input.
+                kit.NSRunLoop.currentRunLoop().runMode_beforeDate_(
+                    kit.NSDefaultRunLoopMode, kit.NSDate.dateWithTimeIntervalSinceNow_(0.001))
+                for _ in range(32):
+                    event = app.nextEventMatchingMask_untilDate_inMode_dequeue_(
+                        kit.NSEventMaskAny, kit.NSDate.distantPast(), kit.NSDefaultRunLoopMode, True)
+                    if event is None:
+                        break
+                    app.sendEvent_(event)
+                if not positioned and panel.isVisible():
+                    frame = screen.visibleFrame()
+                    size = tuple(min(a, b) for a, b in zip(panel.frame().size, frame.size))
+                    origin = center_origin((*frame.origin, *frame.size), size)
+                    panel.setFrame_display_((origin, size), True)
+                    panel.makeKeyAndOrderFront_(None)
+                    positioned = True
+                app.updateWindows()
+            await asyncio.sleep(0.016)
+        if answer.result() == kit.NSModalResponseOK and panel.URL():
+            return {'path': str(panel.URL().path())}
         return {'cancelled': True}
-    if result.returncode:
+    finally:
+        if not answer.done():
+            panel.cancel_(None)
+
+
+async def native_folder_dialog(start):
+    if sys.platform == 'darwin':
+        return await mac_folder_dialog(start)
+    return await asyncio.to_thread(tk_folder_dialog, start)
+
+
+def tk_folder_dialog(start):
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+    except (ImportError, OSError):
         return {'unavailable': True}
-    path = result.stdout.rstrip('\r\n')
-    return {'path': path} if path else {'cancelled': True}
+
+    try:
+        root = tk.Tk()
+        try:
+            root.withdraw()
+            selected = filedialog.askdirectory(
+                parent=root, title='Choose an image folder', mustexist=True,
+                initialdir=start or None,
+            )
+        finally:
+            root.destroy()
+    except (tk.TclError, RuntimeError, OSError):
+        return {'unavailable': True}
+    return {'path': selected} if selected else {'cancelled': True}
 
 
-def pick_folder(start=''):
+async def pick_folder(start=''):
     if not _dialog_lock.acquire(blocking=False):
         return {'busy': True}
     try:
         try:
-            start = str(resolve_folder(start)) if start else ''
+            start = str(await asyncio.to_thread(resolve_folder, start)) if start else ''
         except (OSError, ValueError):
             start = ''
-        result = native_folder_dialog(start)
+        result = await native_folder_dialog(start)
         if 'path' in result:
             # Only the OS dialog's result can grant a new root; request paths never do.
-            return {'path': remember_picked_folder(result['path'])}
+            return {'path': await asyncio.to_thread(remember_picked_folder, result['path'])}
         return result
     finally:
         _dialog_lock.release()
