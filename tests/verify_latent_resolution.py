@@ -52,6 +52,8 @@ def main():
         ("Krea 2 Raw", "2 passes", (912, 1216), (1152, 1536)),
         ("Krea 2 Raw", "2 passes", (832, 1040), (1088, 1360)),
         ("Krea 2 Turbo", "2 passes", (912, 1216), (1440, 1920)),
+        ("Krea 2 Raw", "1 pass", (1080, 1440), (1080, 1440)),
+        ("Krea 2 Turbo", "2 passes", (912, 1216), (1080, 1440)),
     ):
         result = request(base, "/prompt", {"prompt": graph(profile, mode, *start, *target)})
         output = wait_for_history(base, result["prompt_id"])
@@ -60,12 +62,12 @@ def main():
         assert abs(output["4"]["mean"][0] - 1) < 1e-5, output
         print(f"PASS {profile} | {mode} | {start} → {target}")
 
-    invalid = graph("Krea 2 Raw", "2 passes", 912, 1216, 1080, 1440)
+    invalid = graph("Krea 2 Raw", "2 passes", 912, 1216, 1084, 1440)
     try:
         request(base, "/prompt", {"prompt": invalid})
     except HTTPError as error:
         failure = json.load(error)
-        assert error.code == 400 and "Refine Width must be a multiple of 16" in json.dumps(failure), failure
+        assert error.code == 400 and "Refine Width must be a multiple of 8" in json.dumps(failure), failure
         assert not request(base, "/queue")["queue_pending"]
         print("PASS off-grid refining target rejected before execution")
     else:

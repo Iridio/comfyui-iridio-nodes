@@ -6,7 +6,7 @@ frontend. Latent Resolution was tested with ComfyUI 0.47.5 and frontend 1.59.15.
 
 ## Registry publishing
 
-Registry metadata targets **iridio-nodes 0.4.1**, publisher **@iridio**.
+Registry metadata targets **iridio-nodes 0.4.2**, publisher **@iridio**.
 Published versions are immutable; increase `version` in `pyproject.toml` for each release.
 
 To publish a release:
@@ -14,10 +14,10 @@ To publish a release:
 1. Create a Registry publishing API key for publisher `iridio`.
 2. In this GitHub repository's **Settings → Secrets and variables → Actions**,
    add a repository secret named `REGISTRY_ACCESS_TOKEN` with that key.
-3. Commit the release files, tag the commit as `v0.4.1`, and push that tag.
+3. Commit the release files, tag the commit as `v0.4.2`, and push that tag.
    **Publish to Comfy Registry** starts automatically on pushes of `v*` tags.
    Branch pushes do not publish. Manual **Run workflow** remains available.
-4. Confirm the action succeeded and the Registry shows version `0.4.1` before
+4. Confirm the action succeeded and the Registry shows version `0.4.2` before
    announcing availability through ComfyUI Manager.
 
 Never commit the key. `.comfyignore` excludes tests,
@@ -26,6 +26,13 @@ The minimum ComfyUI version is the tested baseline, not a claim that earlier
 versions are incompatible. No frontend upgrade dependency is added.
 
 See the [Registry publishing guide](https://docs.comfy.org/registry/publishing).
+
+## 0.4.2
+
+Latent Resolution now accepts **Custom** widths and heights in multiples of
+8 pixels for both Generation and Refining with Krea 2 Raw and Turbo. You can
+enter **1080 × 1440** directly. All presets, including calculated Refining
+suggestions, remain on the 16-pixel grid.
 
 ## 0.4.1
 
@@ -285,8 +292,11 @@ connect the graph as follows:
 
 **Refining** offers three larger presets for each generation preset, with an
 independent **Custom** mode. The menu shows the scale relative to Generation
-and the refining megapixels. Custom fields are validated against the profile's
-pixel grid. The node displays separate width and height scale factors if the
+and the refining megapixels. Both **Generation** and **Refining**
+accept **Custom** dimensions in multiples of **8 pixels** on each axis.
+For example, **1080 × 1440** works directly. **1080 × 1350** requires resizing
+after decoding because 1350 is not divisible by 8. Suggested presets always
+use multiples of 16. The node displays separate width and height scale factors if the
 aspects differ. In **1 pass**, the refining output dimensions equal Generation.
 A connected downstream sampler still executes as part of the ComfyUI graph.
 

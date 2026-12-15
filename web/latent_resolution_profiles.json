@@ -9,7 +9,8 @@
   },
   "profiles": {
     "Krea 2 Raw": {
-      "grid": 16,
+      "grid": 8,
+      "presetGrid": 16,
       "aspects": {
         "1:1": {
           "generation": [[896, 896], [960, 960], [1040, 1040], [1216, 1216]],
@@ -50,7 +51,8 @@
       }
     },
     "Krea 2 Turbo": {
-      "grid": 16,
+      "grid": 8,
+      "presetGrid": 16,
       "aspects": {
         "1:1": {
           "generation": [[1024, 1024], [1280, 1280], [1536, 1536], [1680, 1680]],

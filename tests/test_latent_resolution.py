@@ -22,9 +22,16 @@ class LatentResolutionTest(unittest.TestCase):
             self.assertEqual(self.feature.resolve_dimensions(profile, "2 passes", 912, 1216, 1152, 1536),
                              (912, 1216, 1152, 1536))
 
+    def test_custom_eight_pixel_grid(self):
+        for profile in ("Krea 2 Raw", "Krea 2 Turbo"):
+            for dims in ((1080, 1440, 1440, 1928), (768, 1016, 1080, 1440)):
+                self.assertEqual(self.feature.resolve_dimensions(profile, "2 passes", *dims), dims)
+            with self.assertRaisesRegex(ValueError, "Refine Width must be a multiple of 8"):
+                self.feature.resolve_dimensions(profile, "2 passes", 912, 1216, 1084, 1440)
+
     def test_invalid_dimensions_modes_and_profiles(self):
         for profile, mode, width, height, refine_width, refine_height in (
-            ("Krea 2 Raw", "1 pass", 1080, 1440, 0, 0),
+            ("Krea 2 Raw", "1 pass", 1084, 1440, 0, 0),
             ("Krea 2 Raw", "1 pass", 1080, 1350, 0, 0),
             ("Krea 2 Raw", "2 passes", 912, 1216, 16, 48),
             ("Krea 2 Turbo", "1 pass", 0, 1216, 0, 0),

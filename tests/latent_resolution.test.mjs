@@ -28,7 +28,7 @@ test('keeps three distinct larger refining choices for every shipped generation 
                 assert.equal(new Set(choices.map(String)).size, 3);
                 assert.deepEqual(choices, [...choices].sort((left, right) => left[0] - right[0]));
                 assert.ok(choices.every(([w,h]) => w > size[0] && h > size[1] && w * b === h * a
-                    && w % profile.grid === 0 && h % profile.grid === 0));
+                    && w % 16 === 0 && h % 16 === 0));
             }
         }
     }
@@ -37,7 +37,13 @@ test('keeps three distinct larger refining choices for every shipped generation 
 test('custom bounds and input validation remain explicit', () => {
     const profile = catalogue.profiles['Krea 2 Raw'];
     assert.equal(validatePair(catalogue, 'Krea 2 Raw', ['', '1216']), 'Width must be a whole number between 64 and 16384.');
-    assert.equal(validatePair(catalogue, 'Krea 2 Raw', ['1080', '1440']), 'Width must be a multiple of 16 for Krea 2 Raw.');
+    for (const [name, settings] of Object.entries(catalogue.profiles)) {
+        assert.equal(validatePair(catalogue, name, ['1080', '1440']), '');
+        assert.equal(validatePair(catalogue, name, ['1080', '1350'], 'Refine '),
+            `Refine Height must be a multiple of 8 for ${name}.`);
+        assert.deepEqual(refiningPresets(catalogue, settings, [2008, 2008]),
+            [[2016, 2016], [2032, 2032], [2048, 2048]]);
+    }
     assert.deepEqual(refiningPresets(catalogue, profile, [16368, 16368]), [[16384, 16384]]);
     assert.deepEqual(refiningPresets(catalogue, profile, [16384, 16384]), []);
 });

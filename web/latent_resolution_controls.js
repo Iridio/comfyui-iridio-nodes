@@ -55,11 +55,12 @@ export function refiningPresets(catalogue, profile, generation) {
     const candidates = (profile.aspects[aspect]?.refining ?? []).filter(([w, h]) =>
         w > width && h > height && w <= catalogue.maxSize && h <= catalogue.maxSize);
 
-    // Divide out the common scale in grid units to get the next exact-aspect step.
-    const multiplier = gcd(width / profile.grid, height / profile.grid);
-    const stepWidth = width / multiplier;
-    const stepHeight = height / multiplier;
-    for (let w = width + stepWidth, h = height + stepHeight;
+    // Scale the reduced aspect ratio to the next preset grid point above Custom.
+    const scale = gcd(width, height);
+    const stepWidth = (width / scale) * profile.presetGrid;
+    const stepHeight = (height / scale) * profile.presetGrid;
+    const next = Math.floor(scale / profile.presetGrid) + 1;
+    for (let w = next * stepWidth, h = next * stepHeight;
         candidates.length < 3 && w <= catalogue.maxSize && h <= catalogue.maxSize;
         w += stepWidth, h += stepHeight) {
         if (!candidates.some(pair => sameSize(pair, [w, h]))) candidates.push([w, h]);
